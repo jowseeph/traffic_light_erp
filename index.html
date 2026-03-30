@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Traffic Light Control</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Bebas+Neue&display=swap" rel="stylesheet">
+<style>
+  /* ─── Reset & Base ──────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #0a0c10;
+    --panel:     #12151c;
+    --border:    #1e2330;
+    --text:      #c8d0e0;
+    --muted:     #4a5270;
+    --accent:    #3a7bff;
+
+    --red-off:   #2a0a0a;
+    --red-on:    #ff2d2d;
+    --red-glow:  rgba(255, 45, 45, 0.55);
+
+    --yellow-off:#2a1e00;
+    --yellow-on: #ffc800;
+    --yellow-glow:rgba(255, 200, 0, 0.55);
+
+    --green-off: #042010;
+    --green-on:  #00e464;
+    --green-glow:rgba(0, 228, 100, 0.55);
+
+    --font-mono: 'Share Tech Mono', monospace;
+    --font-head: 'Bebas Neue', sans-serif;
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-mono);
+  }
+
+  /* ─── Layout ────────────────────────────────────── */
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    padding: 2rem 1rem 3rem;
+    gap: 2rem;
+    background-image:
+      radial-gradient(ellipse 60% 40% at 50% -10%, rgba(58,123,255,.12) 0%, transparent 70%),
+      repeating-linear-gradient(0deg, transparent, transparent 39px, rgba(255,255,255,.025) 39px, rgba(255,255,255,.025) 40px),
+      repeating-linear-gradient(90deg, transparent, transparent 39px, rgba(255,255,255,.025) 39px, rgba(255,255,255,.025) 40px);
+  }
+
+  /* ─── Header ─────────────────────────────────────── */
+  header {
+    text-align: center;
+  }
+  header h1 {
+    font-family: var(--font-head);
+    font-size: clamp(2.2rem, 6vw, 3.6rem);
+    letter-spacing: .12em;
+    background: linear-gradient(90deg, #fff 0%, #8ab4ff 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    line-height: 1;
+  }
+  header p {
+    font-size: .78rem;
+    color: var(--muted);
+    letter-spacing: .15em;
+    margin-top: .4rem;
+    text-transform: uppercase;
+  }
+
+  /* ─── Status Badge ───────────────────────────────── */
+  #status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .3rem .9rem;
+    border: 1px solid var(--border);
+    border-radius: 99px;
+    font-size: .75rem;
+    color: var(--muted);
+    background: var(--panel);
+    transition: all .3s;
+  }
+  #status-badge .dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: background .3s, box-shadow .3s;
+  }
+  #status-badge.live .dot {
+    background: var(--green-on);
+    box-shadow: 0 0 6px var(--green-glow);
+  }
+  #status-badge.live { color: var(--text); border-color: #1e3a28; }
+  #status-badge.error .dot { background: var(--red-on); box-shadow: 0 0 6px var(--red-glow); }
+
+  /* ─── Main Grid ──────────────────────────────────── */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+    width: 100%;
+    max-width: 860px;
+  }
+  @media (min-width: 680px) {
+    .main-grid { grid-template-columns: 1fr 1fr; }
+  }
+
+  /* ─── Card ───────────────────────────────────────── */
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.08), transparent);
+  }
+  .card-label {
+    font-size: .68rem;
+    letter-spacing: .2em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 1.2rem;
+  }
+
+  /* ─── Traffic Light Visual ───────────────────────── */
+  .light-housing {
+    width: 100px;
+    margin: 0 auto;
+    background: #0d0f14;
+    border: 2px solid #1c2030;
+    border-radius: 16px;
+    padding: 14px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: inset 0 2px 8px rgba(0,0,0,.5), 0 8px 30px rgba(0,0,0,.6);
+    position: relative;
+  }
+  .light-housing::after {
+    content: '';
+    position: absolute;
+    left: 50%; bottom: -18px;
+    transform: translateX(-50%);
+    width: 8px; height: 20px;
+    background: #1c2030;
+    border-radius: 0 0 4px 4px;
+  }
+
+  .bulb {
+    width: 72px; height: 72px;
+    border-radius: 50%;
+    margin: 0 auto;
+    transition: background .25s, box-shadow .25s;
+    position: relative;
+  }
+  .bulb::after {
+    content: '';
+    position: absolute;
+    top: 12%; left: 18%;
+    width: 30%; height: 22%;
+    background: rgba(255,255,255,.18);
+    border-radius: 50%;
+    transform: rotate(-30deg);
+  }
+
+  #bulb-red    { background: var(--red-off); }
+  #bulb-yellow { background: var(--yellow-off); }
+  #bulb-green  { background: var(--green-off); }
+
+  #bulb-red.on    { background: var(--red-on);    box-shadow: 0 0 18px 6px var(--red-glow),    0 0 40px 10px rgba(255,45,45,.25); }
+  #bulb-yellow.on { background: var(--yellow-on); box-shadow: 0 0 18px 6px var(--yellow-glow), 0 0 40px 10px rgba(255,200,0,.25); }
+  #bulb-green.on  { background: var(--green-on);  box-shadow: 0 0 18px 6px var(--green-glow),  0 0 40px 10px rgba(0,228,100,.25); }
+
+  /* ─── Current State ──────────────────────────────── */
+  .state-row {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: .5rem;
+    margin-top: 1.4rem;
+    font-size: .78rem;
+    letter-spacing: .1em;
+    color: var(--muted);
+  }
+  #mode-label {
+    padding: .2rem .7rem;
+    border-radius: 99px;
+    border: 1px solid var(--border);
+    font-size: .7rem;
+    letter-spacing: .15em;
+    text-transform: uppercase;
+    transition: all .3s;
+  }
+  #mode-label.manual { color: var(--accent); border-color: var(--accent); }
+  #mode-label.auto   { color: var(--green-on); border-color: var(--green-on); }
+
+  /* ─── Control Panel ──────────────────────────────── */
+  .control-card {
+    display: flex;
+    flex-direction: column;
+    gap: 1.2rem;
+  }
+
+  /* Mode Toggle */
+  .mode-toggle-wrap {
+    display: flex;
+    background: #0d0f14;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .mode-btn {
+    flex: 1;
+    padding: .65rem;
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: .78rem;
+    letter-spacing: .1em;
+    cursor: pointer;
+    transition: all .2s;
+    text-transform: uppercase;
+  }
+  .mode-btn.active-manual { background: rgba(58,123,255,.18); color: var(--accent); }
+  .mode-btn.active-auto   { background: rgba(0,228,100,.15);  color: var(--green-on); }
+  .mode-btn:hover:not(.active-manual):not(.active-auto) { color: var(--text); background: rgba(255,255,255,.04); }
+
+  /* Light Toggle Buttons */
+  .light-btns { display: flex; flex-direction: column; gap: .75rem; }
+
+  .light-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: .75rem 1rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #0d0f14;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: .82rem;
+    letter-spacing: .08em;
+    cursor: pointer;
+    transition: all .2s;
+  }
+  .light-btn:disabled { opacity: .35; cursor: not-allowed; }
+  .light-btn .btn-icon {
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    transition: all .2s;
+  }
+  .light-btn.red-btn   .btn-icon { background: var(--red-off); }
+  .light-btn.yel-btn   .btn-icon { background: var(--yellow-off); }
+  .light-btn.grn-btn   .btn-icon { background: var(--green-off); }
+
+  .light-btn.red-btn.active   { border-color: var(--red-on);    background: rgba(255,45,45,.1); }
+  .light-btn.yel-btn.active   { border-color: var(--yellow-on); background: rgba(255,200,0,.1); }
+  .light-btn.grn-btn.active   { border-color: var(--green-on);  background: rgba(0,228,100,.1); }
+  .light-btn.red-btn.active   .btn-icon { background: var(--red-on);    box-shadow: 0 0 6px var(--red-glow); }
+  .light-btn.yel-btn.active   .btn-icon { background: var(--yellow-on); box-shadow: 0 0 6px var(--yellow-glow); }
+  .light-btn.grn-btn.active   .btn-icon { background: var(--green-on);  box-shadow: 0 0 6px var(--green-glow); }
+
+  /* Quick Presets */
+  .presets { display: flex; gap: .6rem; flex-wrap: wrap; }
+  .preset-btn {
+    flex: 1;
+    min-width: 70px;
+    padding: .5rem .6rem;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: #0d0f14;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: .72rem;
+    letter-spacing: .08em;
+    cursor: pointer;
+    transition: all .2s;
+  }
+  .preset-btn:hover:not(:disabled) { color: var(--text); border-color: var(--muted); }
+  .preset-btn:disabled { opacity: .35; cursor: not-allowed; }
+
+  /* ─── Log ─────────────────────────────────────────── */
+  .log-card { grid-column: 1 / -1; }
+  #log {
+    height: 130px;
+    overflow-y: auto;
+    font-size: .72rem;
+    line-height: 1.8;
+    color: var(--muted);
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+  #log span { display: block; }
+  #log .ts { color: #3a7bff88; margin-right: .5rem; }
+  #log .ok  { color: var(--green-on); }
+  #log .err { color: var(--red-on); }
+  #log .inf { color: var(--yellow-on); }
+
+  /* ─── Footer ──────────────────────────────────────── */
+  footer {
+    font-size: .68rem;
+    color: var(--muted);
+    letter-spacing: .1em;
+    opacity: .5;
+  }
+
+  /* ─── Spinner ─────────────────────────────────────── */
+  .spinner {
+    display: inline-block;
+    width: 10px; height: 10px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+    vertical-align: middle;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ─── Auto badge ──────────────────────────────────── */
+  .auto-notice {
+    display: none;
+    text-align: center;
+    font-size: .72rem;
+    color: var(--green-on);
+    letter-spacing: .1em;
+    padding: .5rem;
+    border: 1px solid rgba(0,228,100,.3);
+    border-radius: 6px;
+    background: rgba(0,228,100,.06);
+  }
+  .auto-notice.visible { display: block; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Traffic Control</h1>
+  <p>ESP32 · Supabase · Real-time</p>
+</header>
+
+<div id="status-badge">
+  <span class="dot"></span>
+  <span id="status-text">Connecting…</span>
+</div>
+
+<div class="main-grid">
+
+  <!-- Traffic Light Visual -->
+  <div class="card" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;">
+    <div class="card-label">Live Status</div>
+    <div class="light-housing">
+      <div class="bulb" id="bulb-red"></div>
+      <div class="bulb" id="bulb-yellow"></div>
+      <div class="bulb" id="bulb-green"></div>
+    </div>
+    <div class="state-row">
+      <span id="mode-label" class="manual">Manual</span>
+    </div>
+  </div>
+
+  <!-- Control Panel -->
+  <div class="card control-card">
+    <div class="card-label">Control Panel</div>
+
+    <div>
+      <div class="card-label" style="margin-bottom:.5rem;">Mode</div>
+      <div class="mode-toggle-wrap">
+        <button class="mode-btn active-manual" id="btn-manual" onclick="setMode('manual')">Manual</button>
+        <button class="mode-btn" id="btn-auto"   onclick="setMode('auto')">Auto Sequence</button>
+      </div>
+    </div>
+
+    <div class="auto-notice" id="auto-notice">
+      ⟳ ESP32 running automatic G → Y → R sequence
+    </div>
+
+    <div>
+      <div class="card-label" style="margin-bottom:.5rem;">Lights (manual only)</div>
+      <div class="light-btns">
+        <button class="light-btn red-btn" id="btn-red"    onclick="toggleLight('red')">
+          <span>🔴 Red</span><span class="btn-icon"></span>
+        </button>
+        <button class="light-btn yel-btn" id="btn-yellow" onclick="toggleLight('yellow')">
+          <span>🟡 Yellow</span><span class="btn-icon"></span>
+        </button>
+        <button class="light-btn grn-btn" id="btn-green"  onclick="toggleLight('green')">
+          <span>🟢 Green</span><span class="btn-icon"></span>
+        </button>
+      </div>
+    </div>
+
+    <div>
+      <div class="card-label" style="margin-bottom:.5rem;">Presets</div>
+      <div class="presets">
+        <button class="preset-btn" onclick="applyPreset(true,false,false)">Red</button>
+        <button class="preset-btn" onclick="applyPreset(false,true,false)">Yellow</button>
+        <button class="preset-btn" onclick="applyPreset(false,false,true)">Green</button>
+        <button class="preset-btn" onclick="applyPreset(false,false,false)">All Off</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Activity Log -->
+  <div class="card log-card">
+    <div class="card-label">Activity Log</div>
+    <div id="log"></div>
+  </div>
+
+</div>
+
+<footer>Polling every 3 s · Supabase REST API</footer>
+
+<script>
+  // ── Config ──────────────────────────────────────────
+  const SUPABASE_URL = 'https://xyihdtagtxfscdvoeczk.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_mONnPmhmEXRYASBUySpnLA_bMWBzDz3';
+  const ENDPOINT     = `${SUPABASE_URL}/rest/v1/traffic_light_control?id=eq.1`;
+  const HEADERS      = {
+    'apikey':        SUPABASE_KEY,
+    'Authorization': `Bearer ${SUPABASE_KEY}`,
+    'Content-Type':  'application/json',
+    'Prefer':        'return=representation'
+  };
+  const POLL_MS = 3000;
+
+  // ── Local State ─────────────────────────────────────
+  let state = { red: false, yellow: false, green: false, mode: 'manual' };
+
+  // ── Logging ─────────────────────────────────────────
+  function log(msg, type = '') {
+    const el  = document.getElementById('log');
+    const ts  = new Date().toLocaleTimeString();
+    const row = document.createElement('span');
+    row.innerHTML = `<span class="ts">[${ts}]</span><span class="${type}">${msg}</span>`;
+    el.prepend(row);
+    // Keep max 80 entries
+    while (el.children.length > 80) el.removeChild(el.lastChild);
+  }
+
+  // ── Status Badge ─────────────────────────────────────
+  function setStatus(text, cls) {
+    const badge = document.getElementById('status-badge');
+    badge.className = cls;
+    document.getElementById('status-text').textContent = text;
+  }
+
+  // ── Fetch from Supabase ──────────────────────────────
+  async function fetchState() {
+    try {
+      const res  = await fetch(`${ENDPOINT}&select=red,yellow,green,mode`, { headers: HEADERS });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || res.status);
+      if (!data.length) { await upsertDefault(); return; }
+
+      applyToUI(data[0]);
+      setStatus('Live', 'live');
+    } catch (e) {
+      setStatus('Error', 'error');
+      log(`Fetch failed: ${e.message}`, 'err');
+    }
+  }
+
+  // ── Upsert default row ───────────────────────────────
+  async function upsertDefault() {
+    await fetch(`${SUPABASE_URL}/rest/v1/traffic_light_control`, {
+      method: 'POST',
+      headers: { ...HEADERS, 'Prefer': 'resolution=ignore-duplicates,return=minimal' },
+      body: JSON.stringify({ id: 1, red: false, yellow: false, green: false, mode: 'manual' })
+    });
+    log('Default row created.', 'inf');
+  }
+
+  // ── Apply fetched state to UI ────────────────────────
+  function applyToUI(s) {
+    state = { ...s };
+    updateBulb('red',    s.red);
+    updateBulb('yellow', s.yellow);
+    updateBulb('green',  s.green);
+    updateModeUI(s.mode);
+  }
+
+  function updateBulb(color, on) {
+    const bulb = document.getElementById(`bulb-${color}`);
+    const btn  = document.getElementById(`btn-${color}`);
+    bulb.classList.toggle('on', on);
+    btn.classList.toggle('active', on);
+  }
+
+  function updateModeUI(mode) {
+    const lbl   = document.getElementById('mode-label');
+    const auto  = document.getElementById('auto-notice');
+    const bM    = document.getElementById('btn-manual');
+    const bA    = document.getElementById('btn-auto');
+    const btns  = ['btn-red','btn-yellow','btn-green'];
+    const presets = document.querySelectorAll('.preset-btn');
+
+    lbl.textContent = mode === 'auto' ? 'Auto' : 'Manual';
+    lbl.className   = mode;
+    auto.classList.toggle('visible', mode === 'auto');
+
+    bM.className = `mode-btn${mode === 'manual' ? ' active-manual' : ''}`;
+    bA.className = `mode-btn${mode === 'auto'   ? ' active-auto'   : ''}`;
+
+    const disabled = mode === 'auto';
+    btns.forEach(id => document.getElementById(id).disabled = disabled);
+    presets.forEach(b => b.disabled = disabled);
+  }
+
+  // ── PATCH to Supabase ────────────────────────────────
+  async function patch(payload) {
+    try {
+      setStatus('Saving…', '');
+      const res  = await fetch(ENDPOINT, {
+        method:  'PATCH',
+        headers: HEADERS,
+        body:    JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || res.status);
+      applyToUI(data[0]);
+      setStatus('Live', 'live');
+      log(`Updated: ${JSON.stringify(payload)}`, 'ok');
+    } catch (e) {
+      setStatus('Error', 'error');
+      log(`Update failed: ${e.message}`, 'err');
+    }
+  }
+
+  // ── Toggle a single light ────────────────────────────
+  function toggleLight(color) {
+    if (state.mode === 'auto') return;
+    patch({ [color]: !state[color] });
+  }
+
+  // ── Apply a preset (sets all three lights at once) ───
+  function applyPreset(r, y, g) {
+    if (state.mode === 'auto') return;
+    patch({ red: r, yellow: y, green: g });
+  }
+
+  // ── Switch mode ──────────────────────────────────────
+  function setMode(mode) {
+    if (state.mode === mode) return;
+    patch({ mode });
+  }
+
+  // ── Polling ──────────────────────────────────────────
+  fetchState();
+  setInterval(fetchState, POLL_MS);
+
+  log('Dashboard started. Connecting to Supabase…', 'inf');
+</script>
+</body>
+</html>
